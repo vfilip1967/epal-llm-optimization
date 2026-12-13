@@ -1,5 +1,5 @@
 """School RAG chat API. Public material only. Stateless: every question is answered on its own."""
-import os, re, time, math, datetime, threading, logging
+import os, re, time, math, datetime, threading, logging, ipaddress
 from collections import defaultdict, deque
 import httpx, psycopg
 from fastapi import FastAPI, Request
@@ -9,7 +9,11 @@ from pydantic import BaseModel, Field
 EMBED_URL = os.getenv("EMBED_URL", "http://127.0.0.1:8081")
 CHAT_URL = os.getenv("CHAT_URL", "http://127.0.0.1:8082")
 TOPK, MIN_SIM, MAXQ = 5, 0.45, 500
-RATE_PER_MIN = int(os.getenv("RATE_PER_MIN", "12"))
+RATE_PER_MIN = int(os.getenv("RATE_PER_MIN", "12"))            # any visitor, per address
+RATE_PER_DAY = int(os.getenv("RATE_PER_DAY", "200"))           # any visitor outside school, per address
+SCHOOL_PER_MIN = int(os.getenv("SCHOOL_PER_MIN", "60"))        # the school's addresses: a whole class behind one address
+SCHOOL_NETS = os.getenv("SCHOOL_NETS", "192.0.2.0/24")
+SCHOOL_FILE = "/srv/llm/rag/school_ips.txt"                    # one address or network per line, read live (no restart)
 OK_DIGITS, OK_MAIL = {"2100000000"}, {"school@example.org"}
 CONTACT = "τηλέφωνο 2100000000, email school@example.org, καθημερινά 8:00 π.μ. έως 2:00 μ.μ. (εκτός Σαββάτου, Κυριακής και αργιών)"
 FALLBACK = f"Δεν βρέθηκε αξιόπιστη πληροφορία στα έγγραφα. Για βοήθεια επικοινωνήστε με τη γραμματεία: {CONTACT}."
@@ -49,7 +53,7 @@ hits_by_ip = defaultdict(deque); lock = threading.Lock()
 
 class Ask(BaseModel):
     question: str = Field(min_length=2, max_length=MAXQ)
-    course: str = Field(default="", pattern="^(el|en|is)?$")   # chosen in the page: electrology / electronics / history
+    course: str = Field(default="", pattern="^(el|en|is|fy)?$")   # chosen in the page: electrology / electronics / history / physics
 
 def guard(ans):
     scan = re.sub(r"\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{2,4}", " ", ans)
@@ -259,6 +263,7 @@ def verbatim_specialties(q):
 import mathsolve, vivlio
 import course as coursemod
 import history
+import physics
 _ORD = ["πρωτ", "δευτερ", "τριτ", "τεταρτ", "πεμπτ", "εκτ", "εβδομ", "ογδο", "ενατ", "δεκατ"]
 def exercise_solution(q):
     """'Solve exercise N of §X.Y': show the page image(s) of the official A' Lykeiou algebra solutions book. No model."""
@@ -293,6 +298,7 @@ def exercise_solution(q):
 
 def answer(q, course=""):
     if course == "is": return history.answer(q, chat)
+    if course == "fy": return physics.answer(q)
     c = coursemod.detect(q, course)
     if c: return coursemod.answer(q, c, chat)
     ex = exercise_solution(q)
@@ -334,12 +340,26 @@ def answer(q, course=""):
             seen.add(h[1]); src.append({"title": (("Ανακοίνωση διεύθυνσης: " if h[6] == "note" else "") + h[0])[:90], "date": str(h[2]), "url": h[1]})
     return ans, src[:4], float(hits[0][4]), blocked
 
+def is_school(ip):
+    try: addr = ipaddress.ip_address(ip)
+    except ValueError: return False
+    if ip in PROXY_IPS: return False
+    nets = SCHOOL_NETS.split(",")
+    try: nets += [l.split("#")[0] for l in open(SCHOOL_FILE, encoding="utf-8")]
+    except OSError: pass
+    for n in nets:
+        try:
+            if n.strip() and addr in ipaddress.ip_network(n.strip(), strict=False): return True
+        except ValueError: log.warning("bad school network entry")
+    return False
+
 def rate_ok(ip):
-    now = time.time()
+    now = time.time(); school = is_school(ip)
     with lock:
-        dq = hits_by_ip[ip]
-        while dq and now - dq[0] > 60: dq.popleft()
-        if len(dq) >= RATE_PER_MIN: return False
+        dq = hits_by_ip[ip]                                     # request times of the last 24 hours
+        while dq and now - dq[0] > 86400: dq.popleft()
+        if not school and len(dq) >= RATE_PER_DAY: return False
+        if sum(now - t <= 60 for t in dq) >= (SCHOOL_PER_MIN if school else RATE_PER_MIN): return False
         dq.append(now); return True
 
 def scrub(t):
@@ -379,6 +399,8 @@ class Feedback(BaseModel):
 def api_chat(body: Ask, request: Request):
     ip = request.client.host if request.client else "?"
     if not rate_ok(ip): return JSONResponse({"error": "Πάρα πολλές ερωτήσεις. Δοκιμάστε ξανά σε λίγο."}, 429)
+    if body.question.strip().lower().rstrip(" ;?") in ("ip σχολείου", "ip σχολειου"):     # shows the asker their own address, to fill school_ips.txt
+        return {"answer": f"Ο server σε βλέπει από τη διεύθυνση {ip}" + (" (σχολείο)." if is_school(ip) else " (όχι σχολείο)."), "sources": [], "id": None}
     if not slots.acquire(timeout=60): return JSONResponse({"error": "Το σύστημα είναι απασχολημένο. Δοκιμάστε ξανά."}, 503)
     try:
         t0 = time.time(); ans, src, top, blocked = answer(body.question.strip(), body.course)
