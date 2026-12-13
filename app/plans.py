@@ -1,13 +1,23 @@
 """/admin API for lesson plan drafts (staff only)."""
 import json, psycopg
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 from admin import need, audit, dbc
 import explain
 
 router = APIRouter()
 ROOT = "/srv/llm/rag/static"
+
+# teacher's books are for staff only: served behind the login, never through the public proxy
+TEACHER_BOOKS = {"geometria": "/srv/llm/books/geometria-a-lykeiou-kathigiti/Geometria-Kathigiti.pdf"}
+
+@router.get("/admin/api/teacher/{name}")
+def teacher_book(name: str, request: Request):
+    u, e = need(request)
+    if e: return e
+    if name not in TEACHER_BOOKS: return JSONResponse({"error": "not found"}, 404)
+    return FileResponse(TEACHER_BOOKS[name], media_type="application/pdf")
 
 class NewPlan(BaseModel): sec: str = Field(pattern=r"^\d\.\d$")
 class EditPlan(BaseModel): text: str = Field(min_length=100, max_length=12000); approve: bool = False

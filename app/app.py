@@ -53,7 +53,7 @@ hits_by_ip = defaultdict(deque); lock = threading.Lock()
 
 class Ask(BaseModel):
     question: str = Field(min_length=2, max_length=MAXQ)
-    course: str = Field(default="", pattern="^(el|en|is|fy)?$")   # chosen in the page: electrology / electronics / history / physics
+    course: str = Field(default="", pattern="^(el|en|is|fy|al|gm|xm|ag|ne)?$")   # chosen in the page: electrology / electronics / history / physics
 
 def guard(ans):
     scan = re.sub(r"\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{2,4}", " ", ans)
@@ -264,6 +264,9 @@ import mathsolve, vivlio
 import course as coursemod
 import history
 import physics
+import algebra
+import geometry
+import courses
 _ORD = ["πρωτ", "δευτερ", "τριτ", "τεταρτ", "πεμπτ", "εκτ", "εβδομ", "ογδο", "ενατ", "δεκατ"]
 def exercise_solution(q):
     """'Solve exercise N of §X.Y': show the page image(s) of the official A' Lykeiou algebra solutions book. No model."""
@@ -299,6 +302,9 @@ def exercise_solution(q):
 def answer(q, course=""):
     if course == "is": return history.answer(q, chat)
     if course == "fy": return physics.answer(q)
+    if course == "gm": return geometry.answer(q)
+    if course in courses.COURSES: return courses.answer(q, course)
+    if course == "al": return algebra.answer(q, exercise_solution, vivlio.theory, mathsolve.solve_or_decline)
     c = coursemod.detect(q, course)
     if c: return coursemod.answer(q, c, chat)
     ex = exercise_solution(q)

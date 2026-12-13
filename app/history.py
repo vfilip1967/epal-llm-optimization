@@ -110,7 +110,7 @@ def build_exams():
             elif not (re.match(r"\d+ο Κεφάλαιο", t) or t.startswith("5.Ε. ")): bad.append(t)
         if secs and not bad: ready.append((sorted(secs), it["theme"], it["id"]))
         else: print("left out", it["id"], bad)
-    for old in glob.glob(f"{IMG}/t[0-9]*.png"): os.remove(old)
+    for old in glob.glob(f"{IMG}/t[0-9][0-9][0-9][0-9][0-9]-*.png"): os.remove(old)
     out = []
     for secs, theme, code in sorted(ready):
         imgs = {}

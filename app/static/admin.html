@@ -65,6 +65,7 @@ async function mainView(me){app.replaceChildren();
     all.onclick=()=>{showAll=!showAll;all.textContent=showAll?'Μόνο όσες έχουν αναφορά':'Εμφάνιση όλων';draw()};
     ex.replaceChildren($('h2',{},`Εξηγήσεις ασκήσεων Ηλεκτρολογίας — ${bad} με αναφορά λάθους`),$('div',{class:'mute'},'Τις γράφει το τοπικό μοντέλο και τις βλέπουν οι μαθητές αμέσως. Διορθώστε το κείμενο και αποθηκεύστε: φεύγει η προειδοποίηση.'),all,list);draw()}
   loadEx().catch(()=>ex.append($('div',{class:'err'},'Η ενότητα δεν φορτώθηκε.')));
+  app.append($('div',{class:'card'},$('h2',{},'Βιβλία καθηγητή'),$('a',{href:'admin/api/teacher/geometria',target:'_blank'},'Γεωμετρία Α΄ Λυκείου – Βιβλίο καθηγητή (PDF)')));
   const pl=$('div',{class:'card'},$('h2',{},'Σχέδια μαθήματος (Άλγεβρα Α΄)'));app.append(pl);
   const PST={queued:'σε αναμονή',running:'γράφεται…',draft:'πρόχειρο',approved:'εγκεκριμένο',failed:'απέτυχε'};
   async function loadPl(){const j=await api('plans');if(!pl.isConnected)return;

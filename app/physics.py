@@ -55,7 +55,7 @@ def build_exams():
     """items whose platform tags are all inside the syllabus (in_syllabus.json), ordered by section"""
     items = json.load(open(f"{TRAPEZA}/in_syllabus.json", encoding="utf-8"))
     key = lambda s: tuple(int(x) for x in s.split("."))
-    for old in glob.glob(f"{IMG}/p[0-9]*.png"): os.remove(old)
+    for old in glob.glob(f"{IMG}/p[0-9][0-9][0-9][0-9][0-9]-*.png"): os.remove(old)
     out = []
     for it in sorted(items, key=lambda i: (max(map(key, i["secs"])), i["theme"], i["code"])):
         code = it["code"]; imgs = {}
