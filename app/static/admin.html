@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Διαχείριση – Βοηθός 1ου ΕΠΑΛ</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2330;--mute:#5d6676;--acc:#1f5fbf;--line:#dde1e8;--bad:#b3261e;--ok:#1b7a3d}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1d222b;--ink:#e8ebf0;--mute:#9aa3b2;--acc:#6aa3ff;--line:#2f3744;--bad:#ff8a80;--ok:#5fd68a}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:820px;margin:0 auto;padding:16px}h1{font-size:1.3rem}h2{font-size:1.05rem;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--mute);margin:8px 0 2px}
+input,textarea,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button{padding:8px 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:inherit;cursor:pointer;margin-top:10px}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}button.del{background:var(--bad)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}.mute{color:var(--mute);font-size:.85rem}
+.tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);margin-right:6px}
+.on{color:var(--ok);border-color:var(--ok)}.off{color:var(--mute)}#msg{min-height:1.4em;margin:8px 0}.err{color:var(--bad)}.good{color:var(--ok)}
+pre{white-space:pre-wrap;word-wrap:break-word;margin:4px 0 0;font:inherit}
+</style></head><body><main>
+<h1>Διαχείριση ανακοινώσεων – Βοηθός 1ου ΕΠΑΛ</h1><div id="msg"></div><div id="app"></div>
+</main><script>
+const $=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a))x==='onclick'?e.onclick=v:e.setAttribute(x,v);k.forEach(c=>e.append(c));return e};
+const app=document.getElementById('app'),msg=document.getElementById('msg');
+const say=(t,bad)=>{msg.className=bad?'err':'good';msg.textContent=t||''};
+async function api(path,method='GET',body){const r=await fetch('/admin/api/'+path,{method,headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json()}catch(_){};if(!r.ok){const e=new Error(j.error||(j.detail?'Μη έγκυρα στοιχεία.':'Σφάλμα'));e.status=r.status;throw e}return j}
+function field(label,el){return $('div',{},$('label',{},label),el)}
+function loginView(){app.replaceChildren();const u=$('input',{autocomplete:'username'}),p=$('input',{type:'password',autocomplete:'current-password'});
+  app.append($('div',{class:'card'},field('Όνομα χρήστη',u),field('Κωδικός',p),$('button',{onclick:async()=>{try{const j=await api('login','POST',{username:u.value,password:p.value});say('');start()}catch(e){say(e.message,1)}}},'Σύνδεση')))}
+function changePwView(){app.replaceChildren();const o=$('input',{type:'password'}),n=$('input',{type:'password'});
+  app.append($('div',{class:'card'},$('p',{},'Πρέπει να ορίσετε νέο κωδικό (τουλάχιστον 10 χαρακτήρες).'),field('Τρέχων (προσωρινός) κωδικός',o),field('Νέος κωδικός',n),
+   $('button',{onclick:async()=>{try{await api('password','POST',{old:o.value,new:n.value});say('Ο κωδικός άλλαξε.');start()}catch(e){say(e.message,1)}}},'Αλλαγή κωδικού')))}
+async function start(){try{const me=await api('me');if(me.must_change)return changePwView();mainView(me)}catch(e){if(e.status===401)loginView();else say(e.message,1)}}
+async function mainView(me){app.replaceChildren();
+  const bar=$('div',{class:'mute'},`Συνδεδεμένος: ${me.u} (${me.role}) `,$('button',{class:'sec',onclick:async()=>{await api('logout','POST');loginView()}},'Αποσύνδεση'),' ',$('button',{class:'sec',onclick:changePwView},'Αλλαγή κωδικού'));
+  const kind=$('select',{},$('option',{value:'announcement'},'Ανακοίνωση (με ημερομηνίες ισχύος)'));if(me.role==='admin')kind.append($('option',{value:'rule'},'Μόνιμη οδηγία προς το σύστημα'));
+  const title=$('input',{maxlength:120,placeholder:'π.χ. Εκδήλωση 24 Δεκεμβρίου'}),text=$('textarea',{rows:5,maxlength:1500,placeholder:'Γράψτε πλήρεις προτάσεις, π.χ.: Την Τετάρτη 24 Δεκεμβρίου 2026 θα γίνει σχολική γιορτή. Οι μαθητές που έρχονται από χωριά δεν είναι υποχρεωμένοι να παρευρεθούν στο σχολείο εκείνη την ημέρα.'}),
+   from=$('input',{type:'date'}),until=$('input',{type:'date'});
+  const form=$('div',{class:'card'},$('h2',{},'Νέα καταχώρηση'),field('Είδος',kind),field('Τίτλος',title),field('Κείμενο',text),
+   $('div',{class:'row'},field('Ισχύει από (κενό = σήμερα)',from),field('Ισχύει έως (κενό = χωρίς λήξη)',until)),
+   $('div',{class:'mute'},'Η ανακοίνωση εμφανίζεται στο chatbot ως «ανακοίνωση της διεύθυνσης» και προτιμάται έναντι παλαιότερων εγγράφων. Μην γράφετε προσωπικά στοιχεία μαθητών.'),
+   $('button',{onclick:async()=>{try{await api('notes','POST',{kind:kind.value,title:title.value,text:text.value,valid_from:from.value||null,valid_until:until.value||null});
+     say('Καταχωρήθηκε.');title.value=text.value='';from.value=until.value='';mainView(me)}catch(e){say(e.message,1)}}},'Αποθήκευση'));
+  const list=$('div',{class:'card'},$('h2',{},'Καταχωρήσεις'));
+  const rep=$('div',{class:'card'},$('h2',{},'Αναφορές λαθών'));
+  app.append(bar,rep,form,list);
+  try{const rj=await api('reports');
+    rep.firstChild.textContent='Αναφορές λαθών'+(rj.new?` — ${rj.new} νέες`:' — καμία νέα');
+    rj.reports.forEach(r=>rep.append($('div',{style:'border-top:1px solid var(--line);padding:8px 0'},
+      $('span',{class:'tag '+(r.status==='new'?'on':'off')},r.status==='new'?'νέα':'διορθώθηκε'),$('span',{class:'mute'},` ${r.ts}`),
+      $('div',{},$('b',{},'Ερώτηση: '),r.question),$('pre',{},r.answer||''),
+      $('div',{},$('b',{},'Λάθος: '),r.wrong),r.correct?$('div',{},$('b',{},'Σωστό: '),r.correct):'',
+      r.status==='new'?$('button',{class:'sec',onclick:async()=>{try{await api('reports/'+r.id,'POST');mainView(me)}catch(e){say(e.message,1)}}},'Διορθώθηκε'):$('div',{class:'mute'},'από '+r.by))))
+  }catch(e){rep.append($('div',{class:'mute'},'Δεν φορτώθηκαν: '+e.message))}
+  (await api('notes')).forEach(n=>{const st=n.removed?['διαγράφηκε','off']:n.active?['ενεργή','on']:['εκτός ισχύος','off'];
+    list.append($('div',{style:'border-top:1px solid var(--line);padding:8px 0'},$('span',{class:'tag '+st[1]},st[0]),$('span',{class:'tag'},n.kind==='rule'?'οδηγία':'ανακοίνωση'),$('b',{},n.title),
+      $('div',{class:'mute'},`${n.from||'—'} → ${n.until||'χωρίς λήξη'} · ${n.by}`),$('pre',{},n.text),
+      (!n.removed&&(n.mine||me.role==='admin'))?$('button',{class:'del',onclick:async()=>{if(confirm('Διαγραφή;')){await api('notes/'+n.id,'DELETE');mainView(me)}}},'Διαγραφή'):''))});
+  const ex=$('div',{class:'card'},$('h2',{},'Εξηγήσεις ασκήσεων Ηλεκτρολογίας'));app.append(ex);
+  async function loadEx(){const j=await api('explanations');const bad=j.filter(x=>x.reports.length).length;
+    const all=$('button',{class:'sec'},'Εμφάνιση όλων');let showAll=false;
+    const list=$('div');const draw=()=>{list.replaceChildren(...j.filter(x=>showAll||x.reports.length).map(x=>{const t=$('textarea',{rows:8,maxlength:4000});t.value=x.text;
+      return $('div',{style:'border-top:1px solid var(--line);padding:10px 0'},$('span',{class:'tag '+(x.by?'on':'off')},x.by?'ελεγμένη: '+x.by:'χωρίς έλεγχο'),$('b',{},`Κεφ. ${x.ch}, άσκηση ${x.n}`),
+        ...x.reports.map(r=>$('div',{class:'err'},'Αναφορά: '+r.wrong+(r.correct?' — σωστό: '+r.correct:''))),t,
+        $('button',{onclick:async()=>{try{await api(`explanations/${x.ch}/${x.n}`,'POST',{text:t.value});say('Αποθηκεύτηκε ως ελεγμένη.');loadEx()}catch(e){say(e.message,1)}}},'Ελέγχθηκε – αποθήκευση'))}))};
+    all.onclick=()=>{showAll=!showAll;all.textContent=showAll?'Μόνο όσες έχουν αναφορά':'Εμφάνιση όλων';draw()};
+    ex.replaceChildren($('h2',{},`Εξηγήσεις ασκήσεων Ηλεκτρολογίας — ${bad} με αναφορά λάθους`),$('div',{class:'mute'},'Τις γράφει το τοπικό μοντέλο και τις βλέπουν οι μαθητές αμέσως. Διορθώστε το κείμενο και αποθηκεύστε: φεύγει η προειδοποίηση.'),all,list);draw()}
+  loadEx().catch(()=>ex.append($('div',{class:'err'},'Η ενότητα δεν φορτώθηκε.')));
+  const pl=$('div',{class:'card'},$('h2',{},'Σχέδια μαθήματος (Άλγεβρα Α΄)'));app.append(pl);
+  const PST={queued:'σε αναμονή',running:'γράφεται…',draft:'πρόχειρο',approved:'εγκεκριμένο',failed:'απέτυχε'};
+  async function loadPl(){const j=await api('plans');if(!pl.isConnected)return;
+    const sec=$('select',{},...j.sections.map(s=>$('option',{value:s},'§ '+s)));
+    pl.replaceChildren($('h2',{},'Σχέδια μαθήματος (Άλγεβρα Α΄)'),$('div',{class:'mute'},'Το πρόχειρο το γράφει μοντέλο και μπορεί να έχει λάθη. Ελέγξτε το και διορθώστε το. Το chatbot δείχνει μόνο τα ΕΓΚΕΚΡΙΜΕΝΑ.'),
+      field('Ενότητα',sec),$('button',{onclick:async()=>{try{await api('plans','POST',{sec:sec.value});say('Ξεκίνησε. Χρειάζεται λίγα λεπτά.');loadPl()}catch(e){say(e.message,1)}}},'Νέο σχέδιο'));
+    j.plans.forEach(p=>{const box=$('div',{style:'border-top:1px solid var(--line);padding:10px 0'},$('span',{class:'tag '+(p.status==='approved'?'on':'off')},PST[p.status]),$('b',{},'§ '+p.sec),$('span',{class:'mute'},` ${p.ts} · ${p.by}`+(p.approved_by?` · έγκριση: ${p.approved_by}`:'')));
+      if(p.warnings)box.append($('pre',{class:'err'},p.warnings));
+      const del=$('button',{class:'del',onclick:async()=>{if(confirm('Διαγραφή σχεδίου;')){await api('plans/'+p.id,'DELETE');loadPl()}}},'Διαγραφή');
+      if(p.status==='draft'||p.status==='approved'){const t=$('textarea',{rows:14,maxlength:12000});t.value=p.text;
+        const save=ok=>async()=>{try{await api('plans/'+p.id,'POST',{text:t.value,approve:ok});say(ok?'Εγκρίθηκε.':'Αποθηκεύτηκε ως πρόχειρο.');loadPl()}catch(e){say(e.message,1)}};
+        box.append(t,$('button',{onclick:save(true)},'Έγκριση'),' ',$('button',{class:'sec',onclick:save(false)},p.status==='approved'?'Απόσυρση σε πρόχειρο':'Αποθήκευση'),' ',del)}
+      else if(p.status!=='running')box.append(del);
+      pl.append(box)});
+    if(j.plans.some(p=>p.status==='queued'||p.status==='running'))setTimeout(()=>loadPl().catch(()=>{}),8000)}
+  loadPl().catch(()=>pl.append($('div',{class:'err'},'Η ενότητα δεν φορτώθηκε.')));
+  const ev=$('div',{class:'card'},$('h2',{},'Έλεγχος ταξιδιών και φιλοξενιών (Erasmus κ.ά.)'));app.append(ev);
+  const KIND={trip_abroad_students:'Ταξίδι μαθητών στο εξωτερικό',trip_abroad_staff:'Ταξίδι εκπαιδευτικών στο εξωτερικό',foreign_visitors_hosted:'Υποδοχή ξένων στο σχολείο'};
+  const flt=$('select',{},$('option',{value:'pending'},'Προς έλεγχο'),$('option',{value:'approved'},'Εγκεκριμένα'),$('option',{value:'rejected'},'Απορριφθέντα'),$('option',{value:'duplicate'},'Διπλά (αυτόματα)'));
+  async function loadEv(){ev.replaceChildren($('h2',{},'Έλεγχος ταξιδιών και φιλοξενιών (Erasmus κ.ά.)'));const j=await api('events?status='+flt.value);
+    ev.append($('div',{class:'mute'},'Το chatbot μετρά μόνο τα ΕΓΚΕΚΡΙΜΕΝΑ. Το ίδιο ταξίδι από πολλά άρθρα μετριέται μία φορά· όταν εγκρίνετε ένα γεγονός, τα όμοια (ίδια χώρα και ημερομηνίες) κρύβονται ως διπλά. ',`Προς έλεγχο: ${j.counts.pending||0} · εγκεκριμένα: ${j.counts.approved||0} · απορριφθέντα: ${j.counts.rejected||0} · διπλά: ${j.counts.duplicate||0}`),field('Προβολή',flt));flt.onchange=loadEv;
+    j.events.forEach(x=>{const k=$('select',{},...Object.entries(KIND).map(([v,t])=>{const o=$('option',{value:v},t);if(v===x.kind)o.selected=true;return o})),
+      co=$('input',{value:x.country||''}),ci=$('input',{value:x.city||''}),s=$('input',{type:'date',value:x.start}),en=$('input',{type:'date',value:x.end}),pr=$('input',{value:x.program||''});
+      const msgBox=$('div',{class:'err'});
+      const act=(st)=>async()=>{try{await api('events/'+x.id,'POST',{status:st,kind:k.value,country:co.value||null,city:ci.value||null,start_date:s.value||null,end_date:en.value||null,program:(pr.value||'').slice(0,120)||null});loadEv()}catch(er){msgBox.textContent='Σφάλμα: '+er.message;msgBox.className='err'}};
+      ev.append($('div',{style:'border-top:1px solid var(--line);padding:10px 0'},$('div',{class:'row'},field('Είδος',k),field('Χώρα',co),field('Πόλη',ci)),$('div',{class:'row'},field('Από',s),field('Έως',en),field('Πρόγραμμα',pr)),
+        $('div',{class:'mute'},'Παράθεμα: «'+(x.evidence||'')+'»'),$('div',{class:'mute'},'Άρθρο: ',x.url?$('a',{href:x.url,target:'_blank',rel:'noopener'},x.title||x.url):(x.title||'—'),` (${x.pub})`),
+        $('span',{class:'tag '+(x.status==='approved'?'on':'off')},x.status),$('button',{onclick:act('approved')},'Έγκριση'),' ',$('button',{class:'del',onclick:act('rejected')},'Απόρριψη'),' ',$('button',{class:'sec',onclick:act(x.status)},'Αποθήκευση αλλαγών'),msgBox))})}
+  loadEv().catch(()=>ev.append($('div',{class:'err'},'Η ενότητα δεν φορτώθηκε: η υπηρεσία χρειάζεται επανεκκίνηση (sudo systemctl restart rag-api).')));
+  if(me.role==='admin'){const un=$('input',{placeholder:'όνομα χρήστη (π.χ. maria)'}),ur=$('select',{},$('option',{value:'editor'},'editor (ανακοινώσεις)'),$('option',{value:'admin'},'admin (+ οδηγίες, χρήστες)'));
+    const box=$('div',{class:'card'},$('h2',{},'Χρήστες'),$('div',{class:'row'},un,ur,$('button',{onclick:async()=>{try{const j=await api('users','POST',{username:un.value.trim().toLowerCase(),role:ur.value});
+      alert(`Χρήστης: ${j.username}\nΠροσωρινός κωδικός (εμφανίζεται ΜΟΝΟ τώρα): ${j.temp_password}\nΘα πρέπει να τον αλλάξει στην πρώτη είσοδο.`);mainView(me)}catch(e){say(e.message,1)}}},'Δημιουργία')));
+    (await api('users')).forEach(u=>box.append($('div',{style:'border-top:1px solid var(--line);padding:8px 0'},$('b',{},u.username),` · ${u.role} · ${u.active?'ενεργός':'απενεργοποιημένος'} · τελευταία είσοδος: ${u.last_login||'—'} `,
+      $('button',{class:'sec',onclick:async()=>{const j=await api('users/'+u.username+'/reset','POST');alert(`Νέος προσωρινός κωδικός για ${j.username}: ${j.temp_password}`);mainView(me)}},'Επαναφορά κωδικού'),' ',
+      u.username!==me.u&&u.active?$('button',{class:'del',onclick:async()=>{if(confirm('Απενεργοποίηση;')){await api('users/'+u.username+'/disable','POST');mainView(me)}}},'Απενεργοποίηση'):'')));
+    app.append(box)}}
+start();
+</script></body></html>

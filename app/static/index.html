@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Βοηθός 1ου ΕΠΑΛ Ηρακλείου</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2330;--mute:#5d6676;--acc:#1f5fbf;--line:#dde1e8}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1d222b;--ink:#e8ebf0;--mute:#9aa3b2;--acc:#6aa3ff;--line:#2f3744}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;min-height:100vh}
+h1{font-size:1.25rem;margin:8px 0 2px}.sub{color:var(--mute);font-size:.9rem;margin-bottom:12px}
+#log{flex:1;display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+.msg{padding:10px 14px;border-radius:12px;max-width:92%;white-space:pre-wrap;word-wrap:break-word;border:1px solid var(--line);background:var(--card)}
+.me{align-self:flex-end;background:var(--acc);color:#fff;border-color:var(--acc)}
+.src{font-size:.82rem;color:var(--mute);margin-top:8px;white-space:normal}.src a{color:var(--acc)}
+main{width:100%;min-width:0}#log,.msg,.src{min-width:0}.msg,.src,.src a{overflow-wrap:anywhere}
+form{display:flex;gap:8px;position:sticky;bottom:0;padding:10px 0;background:var(--bg)}
+textarea{flex:1;resize:none;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+button{padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:inherit;cursor:pointer}button:disabled{opacity:.5}
+.note{font-size:.78rem;color:var(--mute);text-align:center;padding-bottom:8px}
+</style></head><body><main>
+<h1>Βοηθός 1ου ΕΠΑΛ Ηρακλείου</h1>
+<p style="border:1px solid #d9a400;background:#fff6d5;color:#222;border-radius:8px;padding:.6em .8em;font-size:.92em"><b>Δοκιμαστική λειτουργία.</b> Οι απαντήσεις δημιουργούνται αυτόματα και μπορεί να έχουν λάθη· για επίσημη ενημέρωση επιβεβαιώστε με τη γραμματεία (2100000000, καθημερινά 8:00–14:00).<br>
+Οι ερωτήσεις καταγράφονται χωρίς IP για 90 ημέρες, ώστε να βελτιώνεται η υπηρεσία. <b>Μη γράφετε ονόματα ή άλλα προσωπικά στοιχεία</b>, δικά σας ή άλλων.</p>
+<div class="sub">Απαντά με βάση τα δημόσια έγγραφα και τις ανακοινώσεις του σχολείου.</div>
+<div id="log"><div class="msg">Γεια σας! Ρωτήστε με για εγγραφές, ειδικότητες, έντυπα, ωρολόγιο πρόγραμμα, προγράμματα Erasmus+ κ.ά.</div></div>
+<form id="f" style="flex-wrap:wrap"><select id="c" style="width:100%;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit"><option value="">Σχολείο και Άλγεβρα Α΄</option><option value="el">Μάθημα: Ηλεκτρολογία Α΄</option><option value="en">Μάθημα: Ηλεκτρονική Α΄</option><option value="is">Μάθημα: Ιστορία Α΄</option></select><textarea id="q" rows="2" maxlength="500" placeholder="Γράψτε την ερώτησή σας…" required></textarea><button id="b">Αποστολή</button></form>
+</main><script>
+const log=document.getElementById('log'),q=document.getElementById('q'),b=document.getElementById('b');
+function add(text,cls){const d=document.createElement('div');d.className='msg '+(cls||'');d.textContent=text;log.appendChild(d);d.scrollIntoView({block:'end'});return d}
+document.getElementById('f').addEventListener('submit',async e=>{
+  e.preventDefault();const text=q.value.trim();if(!text)return;add(text,'me');q.value='';b.disabled=true;
+  const w=add('Αναζήτηση στα έγγραφα…');
+  try{
+    const r=await fetch('api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:text,course:document.getElementById('c').value})});
+    const j=await r.json();w.textContent=j.answer||j.error||'Σφάλμα.';
+    if(j.sources&&j.sources.length){const s=document.createElement('div');s.className='src';s.append('Πηγές: ');
+      j.sources.forEach((x,i)=>{if(i)s.append(' · ');const t=x.title+(x.date?' ('+x.date.slice(0,4)+')':'');
+        if(x.url.startsWith('https://school.example.org/')){const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener';a.textContent=t;s.append(a)}else s.append(t)});
+      w.appendChild(s)}
+    (j.sources||[]).flatMap(x=>x.images||[]).forEach(f=>{const m=new Image();m.src='lyseis/img/'+encodeURIComponent(f);m.alt='Σελίδα βιβλίου';m.loading='lazy';m.style.cssText='display:block;width:100%;background:#fff;border-radius:6px;margin-top:8px';if(!w.querySelector('img'))m.onload=()=>w.scrollIntoView({block:'start'});w.appendChild(m)});
+    if(j.id){const f=document.createElement('div');f.className='src';
+      [['Χρήσιμη',1],['Όχι χρήσιμη',-1]].forEach(([t,v])=>{const k=document.createElement('a');k.href='#';k.textContent=t;k.style.marginRight='14px';
+        k.onclick=async ev=>{ev.preventDefault();f.textContent='Ευχαριστούμε!';try{await fetch('api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:j.id,rating:v})})}catch(_){}};f.appendChild(k)});
+      w.appendChild(f);reportLink(w,j.id)}
+  }catch(err){w.textContent='Δεν ήταν δυνατή η σύνδεση. Δοκιμάστε ξανά.'}
+  b.disabled=false;q.focus();
+});
+function reportLink(w,id){
+  const box=document.createElement('div');box.className='src';const a=document.createElement('a');a.href='#';a.textContent='Αναφορά λάθους';box.appendChild(a);w.appendChild(box);
+  a.onclick=ev=>{ev.preventDefault();
+    const area=(ph,req)=>{const t=document.createElement('textarea');t.rows=2;t.maxLength=800;t.placeholder=ph;t.required=req;t.style.cssText='display:block;width:100%;margin:6px 0';return t};
+    const fm=document.createElement('form');fm.style.cssText='display:block;position:static;padding:0;background:none';
+    const wrong=area('Τι ήταν λάθος; (υποχρεωτικό)',true),right=area('Ποιο είναι το σωστό; (προαιρετικό)',false);
+    const send=document.createElement('button');send.textContent='Αποστολή αναφοράς';send.style.padding='6px 14px';
+    const msg=document.createElement('span');msg.textContent=' Μη γράφετε ονόματα ή προσωπικά στοιχεία.';
+    fm.append(wrong,right,send,msg);box.replaceChildren(fm);wrong.focus();
+    fm.onsubmit=async e=>{e.preventDefault();send.disabled=true;
+      try{const r=await fetch('api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,wrong:wrong.value,correct:right.value})});
+        if(r.ok){box.textContent='Ευχαριστούμε! Η αναφορά στάλθηκε στο σχολείο.';return}
+        const j=await r.json().catch(()=>({}));msg.textContent=' '+(typeof j.error==='string'?j.error:'Γράψτε τουλάχιστον 5 χαρακτήρες.')}
+      catch(_){msg.textContent=' Δεν στάλθηκε. Δοκιμάστε ξανά.'}
+      send.disabled=false};
+  };
+}
+q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.getElementById('f').requestSubmit()}});
+</script></body></html>
