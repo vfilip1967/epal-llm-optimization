@@ -145,7 +145,7 @@ def build():
     data = {"secs": {}, "sol": []}
     emb = httpx.Client(timeout=300)
     with psycopg.connect("dbname=rag") as db:
-        db.execute("delete from book_chunks")
+        db.execute("delete from book_chunks where course in ('el','en')")
         for c in SECS:
             data["secs"][c] = {}
             done = set()

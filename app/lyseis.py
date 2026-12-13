@@ -75,7 +75,7 @@ def page(): return PAGE
 def index(): return FileResponse(f"{OUT}/index.json", media_type="application/json")
 @router.get("/lyseis/img/{name}")
 def img(name: str):
-    if not re.fullmatch(r"a\d_\d-[ab]-\d{1,2}-\d{1,3}\.png|v\d_\d-\d{1,3}\.png|[en]\d_\d-\d{1,3}\.png|s\d-[aq]-\d{1,2}-\d{1,3}\.png|[hf]-\d{1,3}\.png|[tp]\d{5}-[qa]\d\.png", name) or not os.path.isfile(f"{OUT}/{name}"): return Response(status_code=404)
+    if not re.fullmatch(r"a\d_\d-[ab]-\d{1,2}-\d{1,3}\.png|v\d_\d-\d{1,3}\.png|[en]\d_\d-\d{1,3}\.png|s\d-[aq]-\d{1,2}-\d{1,3}\.png|(?:[hfg]|gl|xb|xl|ab|nb)-\d{1,3}\.png|[tpmgcan]\d{5}-[qa]\d{1,2}\.png", name) or not os.path.isfile(f"{OUT}/{name}"): return Response(status_code=404)
     return FileResponse(f"{OUT}/{name}")
 
 if __name__ == "__main__" and sys.argv[1:] == ["build"]: build()
